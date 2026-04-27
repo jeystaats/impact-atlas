@@ -154,6 +154,7 @@ export default function ActionPlansPage() {
       draft: "Draft",
       active: "Active",
       completed: "Completed",
+      archived: "Archived",
     };
 
     // Track analytics
@@ -225,6 +226,7 @@ export default function ActionPlansPage() {
     draft: plans.filter((p) => p.status === "draft").length,
     active: plans.filter((p) => p.status === "active").length,
     completed: plans.filter((p) => p.status === "completed").length,
+    archived: plans.filter((p) => p.status === "archived").length,
   };
 
   return (

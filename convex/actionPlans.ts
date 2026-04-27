@@ -49,12 +49,28 @@ export const listMine = query({
 
 /**
  * Get an action plan by ID with full details
+ * Authorization: Only owner, admin, or collaborators can view full plan details
  */
 export const getById = query({
   args: { planId: v.id("actionPlans") },
   handler: async (ctx, args) => {
     const plan = await ctx.db.get(args.planId);
     if (!plan) return null;
+
+    // Authorization check
+    const user = await getCurrentUser(ctx);
+    if (!user) {
+      return null; // Unauthenticated users can't view plans
+    }
+
+    const isOwner = plan.userId === user._id;
+    const isAdmin = user.role === "admin";
+    // Check if user is a collaborator (if collaboratorIds exists on the plan)
+    const isCollaborator = (plan as { collaboratorIds?: string[] }).collaboratorIds?.includes(user._id) ?? false;
+
+    if (!isOwner && !isAdmin && !isCollaborator) {
+      return null; // User not authorized to view this plan
+    }
 
     // Get quick wins details
     const quickWins = await Promise.all(
@@ -68,16 +84,11 @@ export const getById = query({
     const owner = await ctx.db.get(plan.userId);
 
     // Get completed wins for progress calculation
-    const user = await getCurrentUser(ctx);
-    let completedWinIds: string[] = [];
-
-    if (user) {
-      const completedWins = await ctx.db
-        .query("userCompletedWins")
-        .withIndex("by_action_plan", (q) => q.eq("actionPlanId", args.planId))
-        .collect();
-      completedWinIds = completedWins.map((cw) => cw.quickWinId);
-    }
+    const completedWins = await ctx.db
+      .query("userCompletedWins")
+      .withIndex("by_action_plan", (q) => q.eq("actionPlanId", args.planId))
+      .collect();
+    const completedWinIds = completedWins.map((cw) => cw.quickWinId);
 
     return {
       ...plan,

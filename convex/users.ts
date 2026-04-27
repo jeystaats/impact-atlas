@@ -14,10 +14,29 @@ export const me = query({
 
 /**
  * Get a user by ID (for admin or profile viewing)
+ * Authorization: Users can only view their own profile, admins can view any
  */
 export const getById = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
+    const currentUser = await getCurrentUser(ctx);
+    if (!currentUser) {
+      return null;
+    }
+
+    // Users can only view their own profile, admins can view any
+    if (currentUser._id !== args.userId && currentUser.role !== "admin") {
+      // Return limited public profile info instead of null for better UX
+      const user = await ctx.db.get(args.userId);
+      if (!user) return null;
+      return {
+        _id: user._id,
+        name: user.name,
+        imageUrl: user.imageUrl,
+        // Exclude sensitive fields: email, clerkId, preferences
+      };
+    }
+
     return await ctx.db.get(args.userId);
   },
 });

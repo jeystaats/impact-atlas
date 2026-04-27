@@ -150,8 +150,14 @@ export type BoundingBox = {
 /** Severity levels used across modules */
 export type Severity = "low" | "medium" | "high" | "critical";
 
-/** Impact/Effort levels for quick wins */
+/** Impact/Effort levels for quick wins - Single source of truth */
 export type ImpactLevel = "low" | "medium" | "high";
+
+/** Effort level is an alias for ImpactLevel for semantic clarity */
+export type EffortLevel = ImpactLevel;
+
+/** Plan status for action plans */
+export type PlanStatus = "draft" | "active" | "completed" | "archived";
 
 /** Trend direction for metrics */
 export type TrendDirection = "up" | "down" | "neutral";
@@ -222,3 +228,9 @@ export function toUiHotspot(
     actions,
   };
 }
+
+// ==============================================
+// Re-export Mapbox types
+// ==============================================
+
+export * from "./mapbox";

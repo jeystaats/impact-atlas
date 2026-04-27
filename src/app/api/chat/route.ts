@@ -1,6 +1,8 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { streamText, convertToModelMessages } from "ai";
 import { auth } from "@clerk/nextjs/server";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 import {
   CLIMATE_DIRECTOR_SYSTEM_PROMPT,
   createCityContext,
@@ -12,18 +14,31 @@ import {
 
 export const runtime = "edge";
 
-// Simple in-memory rate limiting (for Edge runtime)
-// In production, use Redis or a proper rate limiter
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+// Rate limiting configuration
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
 const MAX_REQUESTS_PER_WINDOW = 20;
 
-function checkRateLimit(ip: string): boolean {
+// Persistent rate limiting with Upstash Redis (recommended for production)
+// Falls back to in-memory if Upstash env vars not configured
+let ratelimit: Ratelimit | null = null;
+if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  ratelimit = new Ratelimit({
+    redis: Redis.fromEnv(),
+    limiter: Ratelimit.slidingWindow(MAX_REQUESTS_PER_WINDOW, "60 s"),
+    analytics: true,
+    prefix: "impact-atlas:chat",
+  });
+}
+
+// Fallback: Simple in-memory rate limiting (resets on deployment)
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+
+function checkRateLimitInMemory(key: string): boolean {
   const now = Date.now();
-  const record = rateLimitMap.get(ip);
+  const record = rateLimitMap.get(key);
 
   if (!record || now > record.resetTime) {
-    rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    rateLimitMap.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
     return true;
   }
 
@@ -35,9 +50,21 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
+async function checkRateLimit(key: string): Promise<{ success: boolean; remaining?: number }> {
+  // Use Upstash if configured (persistent across instances)
+  if (ratelimit) {
+    const result = await ratelimit.limit(key);
+    return { success: result.success, remaining: result.remaining };
+  }
+
+  // Fallback to in-memory (not recommended for production)
+  return { success: checkRateLimitInMemory(key) };
+}
+
 // Validation constants
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_MESSAGES = 20;
+const MAX_BODY_SIZE = 50 * 1024; // 50KB limit to prevent resource exhaustion
 const VALID_MODULE_IDS = [
   "urban-heat",
   "coastal-plastic",
@@ -47,6 +74,39 @@ const VALID_MODULE_IDS = [
   "restoration"
 ];
 
+// Prompt injection detection patterns
+const INJECTION_PATTERNS = [
+  // Model-specific delimiters
+  /\[INST\]/gi,
+  /\[\/INST\]/gi,
+  /<<SYS>>/gi,
+  /<<\/SYS>>/gi,
+  /<\|im_start\|>/gi,
+  /<\|im_end\|>/gi,
+  /<\|system\|>/gi,
+  /<\|user\|>/gi,
+  /<\|assistant\|>/gi,
+  // Role injection attempts
+  /^system:/gim,
+  /^assistant:/gim,
+  /^human:/gim,
+  /^user:/gim,
+  // Common instruction override patterns
+  /### Instruction:/gi,
+  /### Response:/gi,
+  /BEGININSTRUCTION/gi,
+  /ENDINSTRUCTION/gi,
+  // Social engineering / jailbreak attempts
+  /ignore (all )?(previous|prior|above) instructions/gi,
+  /disregard (all )?(previous|prior|above)/gi,
+  /forget (everything|all|your) (you|instructions|training)/gi,
+  /you are now/gi,
+  /pretend (you are|to be)/gi,
+  /act as if/gi,
+  /new (system )?instructions?:/gi,
+  /override (your )?(instructions|programming)/gi,
+];
+
 // Sanitize user input - remove potential prompt injection patterns
 function sanitizeUserInput(text: string): string {
   if (typeof text !== "string") return "";
@@ -54,17 +114,10 @@ function sanitizeUserInput(text: string): string {
   // Truncate to max length
   let sanitized = text.slice(0, MAX_MESSAGE_LENGTH);
 
-  // Remove common prompt injection patterns (but don't be too aggressive)
-  // These are just basic patterns - the system prompt has stronger defenses
-  sanitized = sanitized
-    .replace(/\[INST\]/gi, "")
-    .replace(/\[\/INST\]/gi, "")
-    .replace(/<<SYS>>/gi, "")
-    .replace(/<\|im_start\|>/gi, "")
-    .replace(/<\|im_end\|>/gi, "")
-    .replace(/system:/gi, "")
-    .replace(/assistant:/gi, "")
-    .replace(/human:/gi, "");
+  // Remove prompt injection patterns
+  for (const pattern of INJECTION_PATTERNS) {
+    sanitized = sanitized.replace(pattern, "");
+  }
 
   return sanitized.trim();
 }
@@ -83,11 +136,16 @@ export async function POST(req: Request) {
     // Use userId for rate limiting (more reliable than IP for authenticated users)
     const rateLimitKey = userId;
 
-    // Check rate limit
-    if (!checkRateLimit(rateLimitKey)) {
+    // Check rate limit (uses Upstash Redis if configured, otherwise in-memory)
+    const rateLimitResult = await checkRateLimit(rateLimitKey);
+    if (!rateLimitResult.success) {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (rateLimitResult.remaining !== undefined) {
+        headers["X-RateLimit-Remaining"] = rateLimitResult.remaining.toString();
+      }
       return new Response(
         JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-        { status: 429, headers: { "Content-Type": "application/json" } }
+        { status: 429, headers }
       );
     }
 
@@ -96,10 +154,20 @@ export async function POST(req: Request) {
       apiKey: process.env.OPENAI_API_KEY,
     });
 
-    // Parse and validate request body
+    // Parse and validate request body with size limit
     let body;
     try {
-      body = await req.json();
+      const bodyText = await req.text();
+
+      // Check body size to prevent resource exhaustion
+      if (bodyText.length > MAX_BODY_SIZE) {
+        return new Response(
+          JSON.stringify({ error: "Request body too large" }),
+          { status: 413, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      body = JSON.parse(bodyText);
     } catch {
       return new Response(
         JSON.stringify({ error: "Invalid JSON body" }),

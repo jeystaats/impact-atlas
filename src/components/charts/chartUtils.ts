@@ -200,7 +200,7 @@ export function describeArc(
 // =============================================================================
 
 /**
- * Default number formatter
+ * Default number formatter (with locale-aware separators)
  */
 export function formatNumber(value: number): string {
   return value.toLocaleString();
@@ -208,23 +208,22 @@ export function formatNumber(value: number): string {
 
 /**
  * Compact number formatter (1K, 1M, etc.)
+ * Re-exported from @/lib/utils for consistency
  */
-export function formatCompactNumber(value: number): string {
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`;
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}K`;
-  }
-  return value.toLocaleString();
-}
+export { formatNumber as formatCompactNumber } from "@/lib/utils";
 
 /**
- * Percentage formatter
+ * Percentage formatter (relative to total)
  */
 export function formatPercentage(value: number, total: number): string {
   return `${((value / total) * 100).toFixed(1)}%`;
 }
+
+/**
+ * Simple percentage formatter
+ * Re-exported from @/lib/utils
+ */
+export { formatPercentage as formatSimplePercentage } from "@/lib/utils";
 
 // =============================================================================
 // DATA UTILITIES

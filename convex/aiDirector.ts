@@ -464,6 +464,12 @@ export const generateCityData = action({
     temperatureUnit: v.optional(v.union(v.literal("celsius"), v.literal("fahrenheit"))),
   },
   handler: async (ctx, args): Promise<{ success: boolean; error?: string }> => {
+    // Security: Require authentication for this expensive AI operation
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return { success: false, error: "Authentication required" };
+    }
+
     const tempUnit = args.temperatureUnit || "celsius";
     // Create onboarding record first - always do this so the UI can show progress
     const onboardingId = await ctx.runMutation(internal.aiDirector.createOnboarding, {

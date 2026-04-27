@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Icon, ModuleIcon } from "@/components/ui/icons";
 import { Sparkles, ArrowRight, Lightbulb, Target, Zap } from "lucide-react";
 import { overlayVariants, modalVariants } from "./modalAnimations";
+import { IMPACT_BADGE_STYLES } from "@/lib/constants/colors";
+import type { ImpactLevel } from "@/types";
 
 interface AISuggestion {
   id: string;
@@ -13,7 +15,7 @@ interface AISuggestion {
   description: string;
   rationale: string;
   linkedModules: Array<{ id: string; title: string; color: string }>;
-  suggestedQuickWins: Array<{ title: string; impact: "high" | "medium" | "low" }>;
+  suggestedQuickWins: Array<{ title: string; impact: ImpactLevel }>;
   expectedImpact: string;
   estimatedEffort: string;
 }
@@ -24,12 +26,6 @@ interface AISuggestionModalProps {
   suggestion: AISuggestion;
   onCreatePlan: (suggestion: AISuggestion) => void;
 }
-
-const impactColors = {
-  high: { bg: "rgba(16, 185, 129, 0.15)", text: "#10B981" },
-  medium: { bg: "rgba(245, 158, 11, 0.15)", text: "#F59E0B" },
-  low: { bg: "rgba(107, 114, 128, 0.15)", text: "#6B7280" },
-};
 
 export function AISuggestionModal({
   isOpen,
@@ -180,8 +176,8 @@ export function AISuggestionModal({
                       <span
                         className="text-xs px-2 py-0.5 rounded capitalize"
                         style={{
-                          backgroundColor: impactColors[win.impact].bg,
-                          color: impactColors[win.impact].text,
+                          backgroundColor: IMPACT_BADGE_STYLES[win.impact].bg,
+                          color: IMPACT_BADGE_STYLES[win.impact].text,
                         }}
                       >
                         {win.impact} impact

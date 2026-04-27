@@ -1,6 +1,8 @@
 import { Id } from "../../../convex/_generated/dataModel";
+import type { PlanStatus, ImpactLevel } from "@/types";
 
-export type PlanStatus = "draft" | "active" | "completed";
+// Re-export for backwards compatibility
+export type { PlanStatus } from "@/types";
 
 export interface LinkedModule {
   id: string;
@@ -19,14 +21,14 @@ export interface NormalizedActionPlan {
   linkedModules: LinkedModule[];
   quickWinsCount: number;
   createdAt: string;
-  priority: "low" | "medium" | "high";
+  priority: ImpactLevel;
 }
 
 export interface EditPlanData {
   id: Id<"actionPlans">;
   title: string;
   description?: string;
-  priority: "low" | "medium" | "high";
+  priority: ImpactLevel;
   targetDate?: number;
   quickWinIds: Id<"quickWins">[];
   notes?: string;

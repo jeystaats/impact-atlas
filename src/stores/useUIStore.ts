@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-
-type ImpactLevel = "high" | "medium" | "low";
+import type { ImpactLevel, PlanStatus } from "@/types";
 
 interface QuickWinsFilters {
   selectedModule: string;
@@ -46,8 +45,6 @@ const defaultQuickWinsFilters: QuickWinsFilters = {
   selectedImpact: "all",
   searchQuery: "",
 };
-
-type PlanStatus = "draft" | "active" | "completed";
 
 interface ActionPlansFilters {
   statusFilter: "all" | PlanStatus;

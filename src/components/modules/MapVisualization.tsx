@@ -20,6 +20,14 @@ import { Icon } from "@/components/ui/icons";
 import { HotspotData, GeoJSONData } from "@/data/hotspots";
 import { MapControls, LayerConfig, MapLegend, HotspotCountBadge } from "./MapControls";
 import { MapPopup, HoverTooltip } from "./MapPopup";
+import { SEVERITY_COLORS } from "@/lib/constants/colors";
+import type {
+  HeatmapLayerStyle,
+  CircleLayerStyle,
+  SymbolLayerStyle,
+  FillLayerStyle,
+  LineLayerStyle,
+} from "@/types/mapbox";
 
 // =============================================================================
 // TYPES & INTERFACES
@@ -51,13 +59,6 @@ interface LayerState {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-
-const SEVERITY_COLORS = {
-  low: "#10B981",
-  medium: "#F59E0B",
-  high: "#F97316",
-  critical: "#EF4444",
-};
 
 const SPRING_TRANSITION = {
   type: "spring" as const,
@@ -176,9 +177,9 @@ const HotspotMarker = memo(function HotspotMarker({ hotspot, isSelected, isHover
 // LAYER STYLE CONFIGURATIONS
 // =============================================================================
 
-const HEATMAP_LAYER_STYLE = {
+const HEATMAP_LAYER_STYLE: HeatmapLayerStyle = {
   id: "heatmap-layer",
-  type: "heatmap" as const,
+  type: "heatmap",
   paint: {
     "heatmap-weight": ["interpolate", ["linear"], ["get", "intensity"], 0, 0, 1, 1],
     "heatmap-intensity": 0.8,
@@ -196,9 +197,9 @@ const HEATMAP_LAYER_STYLE = {
   },
 };
 
-const CLUSTER_LAYER_STYLE = {
+const CLUSTER_LAYER_STYLE: CircleLayerStyle = {
   id: "clusters",
-  type: "circle" as const,
+  type: "circle",
   filter: ["has", "point_count"],
   paint: {
     "circle-color": ["step", ["get", "point_count"], "#10B981", 3, "#F59E0B", 5, "#F97316", 10, "#EF4444"],
@@ -208,26 +209,26 @@ const CLUSTER_LAYER_STYLE = {
   },
 };
 
-const CLUSTER_COUNT_LAYER_STYLE = {
+const CLUSTER_COUNT_LAYER_STYLE: SymbolLayerStyle = {
   id: "cluster-count",
-  type: "symbol" as const,
+  type: "symbol",
   filter: ["has", "point_count"],
   layout: { "text-field": "{point_count_abbreviated}", "text-font": ["DIN Pro Medium", "Arial Unicode MS Bold"], "text-size": 12 },
   paint: { "text-color": "#ffffff" },
 };
 
-const ZONE_FILL_LAYER_STYLE = {
+const ZONE_FILL_LAYER_STYLE: FillLayerStyle = {
   id: "zone-fill",
-  type: "fill" as const,
+  type: "fill",
   paint: {
     "fill-color": ["match", ["get", "severity"], "critical", SEVERITY_COLORS.critical, "high", SEVERITY_COLORS.high, "medium", SEVERITY_COLORS.medium, "low", SEVERITY_COLORS.low, "#9CA3AF"],
     "fill-opacity": 0.2,
   },
 };
 
-const ZONE_OUTLINE_LAYER_STYLE = {
+const ZONE_OUTLINE_LAYER_STYLE: LineLayerStyle = {
   id: "zone-outline",
-  type: "line" as const,
+  type: "line",
   paint: {
     "line-color": ["match", ["get", "severity"], "critical", SEVERITY_COLORS.critical, "high", SEVERITY_COLORS.high, "medium", SEVERITY_COLORS.medium, "low", SEVERITY_COLORS.low, "#9CA3AF"],
     "line-width": 2,

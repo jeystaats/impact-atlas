@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -57,14 +58,24 @@ export default function DashboardPage() {
   // Determine if we're using Convex data or fallbacks
   const useConvexData = modulesData !== undefined && selectedCityId;
 
-  // Get current city (from Convex or fallback)
-  const currentCity = selectedCity
-    ? { id: selectedCity.slug, name: selectedCity.name, country: selectedCity.country, population: selectedCity.population, coordinates: selectedCity.coordinates }
-    : fallbackCities.find((c) => c.id === selectedCitySlug) || fallbackCities[0];
+  // Get current city (from Convex or fallback) - memoized
+  const currentCity = useMemo(() => {
+    if (selectedCity) {
+      return {
+        id: selectedCity.slug,
+        name: selectedCity.name,
+        country: selectedCity.country,
+        population: selectedCity.population,
+        coordinates: selectedCity.coordinates,
+      };
+    }
+    return fallbackCities.find((c) => c.id === selectedCitySlug) || fallbackCities[0];
+  }, [selectedCity, selectedCitySlug]);
 
-  // Get modules (from Convex or fallback with city-specific stats)
-  const modules = useConvexData && modulesData
-    ? modulesData.map((m: { slug: string; name: string; description: string; icon: string; color: string; status: "active" | "beta" | "coming-soon"; cityStats?: { totalHotspots?: number; criticalHotspots?: number; totalQuickWins?: number } }) => ({
+  // Get modules (from Convex or fallback with city-specific stats) - memoized to prevent unnecessary re-renders
+  const modules = useMemo(() => {
+    if (useConvexData && modulesData) {
+      return modulesData.map((m: { slug: string; name: string; description: string; icon: string; color: string; status: "active" | "beta" | "coming-soon"; cityStats?: { totalHotspots?: number; criticalHotspots?: number; totalQuickWins?: number } }) => ({
         id: m.slug,
         title: m.name,
         description: m.description,
@@ -83,12 +94,15 @@ export default function DashboardPage() {
         ],
         quickWinsCount: m.cityStats?.totalQuickWins ?? 0,
         status: m.status,
-      }))
-    : getModulesForCity(selectedCitySlug);
+      }));
+    }
+    return getModulesForCity(selectedCitySlug);
+  }, [useConvexData, modulesData, selectedCitySlug]);
 
-  // Get stats (from Convex or fallback)
-  const stats = useConvexData && dashboardData
-    ? [
+  // Get stats (from Convex or fallback) - memoized to prevent unnecessary re-renders
+  const stats = useMemo(() => {
+    if (useConvexData && dashboardData) {
+      return [
         {
           label: "Active Modules",
           value: dashboardData.summary.activeModules,
@@ -125,8 +139,10 @@ export default function DashboardPage() {
           trend: "up" as const,
           sparklineData: dashboardData.sparklineData,
         },
-      ]
-    : (fallbackCityStats[selectedCitySlug] || fallbackStats);
+      ];
+    }
+    return fallbackCityStats[selectedCitySlug] || fallbackStats;
+  }, [useConvexData, dashboardData, selectedCitySlug]);
 
   // Handle selecting an existing city
   const handleCitySelect = (city: { slug: string }) => {

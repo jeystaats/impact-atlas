@@ -7,10 +7,9 @@ import { Icon, ModuleIcon } from "@/components/ui/icons";
 import { modules } from "@/data/modules";
 import { DemoVideoModal } from "@/components/modals/DemoVideoModal";
 import Link from "next/link";
+import type { Severity } from "@/types";
 
-type Severity = "low" | "medium" | "high";
-
-const hotspots: Array<{ id: number; x: number; y: number; module: string; label: string; severity: Severity }> = [
+const hotspots: Array<{ id: number; x: number; y: number; module: string; label: string; severity: Exclude<Severity, "critical"> }> = [
   { id: 1, x: 25, y: 35, module: "urban-heat", label: "Heat Island", severity: "high" },
   { id: 2, x: 65, y: 45, module: "coastal-plastic", label: "Plastic Zone", severity: "medium" },
   { id: 3, x: 45, y: 60, module: "port-emissions", label: "Port Spike", severity: "high" },
@@ -18,7 +17,8 @@ const hotspots: Array<{ id: number; x: number; y: number; module: string; label:
   { id: 5, x: 35, y: 75, module: "restoration", label: "Restore Site", severity: "medium" },
 ];
 
-const severityColors: Record<Severity, string> = {
+// Tailwind class-based severity colors (can't use hex from constants here)
+const severityColorClasses: Record<Exclude<Severity, "critical">, string> = {
   low: "bg-emerald-500",
   medium: "bg-amber-500",
   high: "bg-red-500",
@@ -175,14 +175,14 @@ export function Hero() {
                           <motion.div
                             animate={isActive ? { scale: [1, 2, 1], opacity: [0.5, 0, 0.5] } : {}}
                             transition={{ duration: 1.5, repeat: Infinity }}
-                            className={`absolute inset-0 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full ${severityColors[hotspot.severity]} opacity-30`}
+                            className={`absolute inset-0 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full ${severityColorClasses[hotspot.severity]} opacity-30`}
                             style={{ left: "50%", top: "50%" }}
                           />
 
                           {/* Hotspot dot */}
                           <motion.div
                             whileHover={{ scale: 1.2 }}
-                            className={`relative w-8 h-8 rounded-full ${severityColors[hotspot.severity]} flex items-center justify-center shadow-lg cursor-pointer`}
+                            className={`relative w-8 h-8 rounded-full ${severityColorClasses[hotspot.severity]} flex items-center justify-center shadow-lg cursor-pointer`}
                           >
                             <ModuleIcon moduleId={hotspot.module} className="w-4 h-4 text-white" />
                           </motion.div>
@@ -210,7 +210,7 @@ export function Hero() {
                                   AI detected opportunity for intervention
                                 </p>
                                 <div className="mt-2 flex items-center gap-1.5">
-                                  <span className={`w-1.5 h-1.5 rounded-full ${severityColors[hotspot.severity]}`} />
+                                  <span className={`w-1.5 h-1.5 rounded-full ${severityColorClasses[hotspot.severity]}`} />
                                   <span className="text-xs text-[var(--foreground-muted)] capitalize">{hotspot.severity} priority</span>
                                 </div>
                               </motion.div>

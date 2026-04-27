@@ -1,7 +1,8 @@
 import { Id } from "../../../convex/_generated/dataModel";
+import type { ImpactLevel, EffortLevel } from "@/types";
 
-export type ImpactLevel = "high" | "medium" | "low";
-export type EffortLevel = "low" | "medium" | "high";
+// Re-export for backwards compatibility
+export type { ImpactLevel, EffortLevel } from "@/types";
 
 export interface NormalizedQuickWin {
   id: string;

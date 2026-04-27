@@ -1,4 +1,4 @@
-import { FileEdit, Play, CheckCircle2 } from "lucide-react";
+import { FileEdit, Play, CheckCircle2, Archive } from "lucide-react";
 import { modules as fallbackModules } from "@/data/modules";
 import type { PlanStatus, NormalizedActionPlan } from "./types";
 
@@ -24,6 +24,12 @@ export const statusConfig: Record<
     color: "#10B981",
     bgColor: "rgba(16, 185, 129, 0.15)",
     icon: CheckCircle2,
+  },
+  archived: {
+    label: "Archived",
+    color: "#6B7280",
+    bgColor: "rgba(107, 114, 128, 0.15)",
+    icon: Archive,
   },
 };
 

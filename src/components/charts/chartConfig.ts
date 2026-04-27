@@ -49,15 +49,8 @@ export const TREND_COLORS = {
   },
 } as const;
 
-/**
- * Severity-based color schemes
- */
-export const SEVERITY_COLORS = {
-  low: "#10B981",
-  medium: "#F59E0B",
-  high: "#F97316",
-  critical: "#EF4444",
-} as const;
+// Re-export severity colors from centralized constants
+export { SEVERITY_COLORS } from "@/lib/constants/colors";
 
 // =============================================================================
 // PADDING & DIMENSIONS
